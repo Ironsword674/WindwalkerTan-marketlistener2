@@ -6,57 +6,22 @@
     <title>8大主流加密资产宏观监控</title>
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 20px;
-            background: #f5f5f5;
-        }
-        h1 {
-            text-align: center;
-            color: #333;
-            margin-bottom: 10px;
-        }
-        .subtitle {
-            text-align: center;
-            color: #666;
-            margin-bottom: 30px;
-        }
-        .card {
-            background: white;
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        #chart {
-            width: 100%;
-            height: 600px; 
-        }
-        .loading {
-            text-align: center;
-            padding: 100px 0;
-            color: #666;
-            font-size: 18px;
-        }
-        .error-msg {
-            text-align: center;
-            padding: 50px 20px;
-            color: #d32f2f;
-            background: #ffebee;
-            border-radius: 8px;
-            line-height: 1.6;
-        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background: #f5f5f5; }
+        h1 { text-align: center; color: #333; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        #chart { width: 100%; height: 600px; }
+        .loading { text-align: center; padding: 100px 0; color: #666; font-size: 18px; }
+        .error-msg { text-align: center; padding: 50px 20px; color: #d32f2f; background: #ffebee; border-radius: 8px; line-height: 1.6; }
     </style>
 </head>
 <body>
 
     <h1>🌍 8大主流加密资产宏观监控</h1>
-    <p class="subtitle">数据来源: CoinGecko API | 自动每日更新 | 点击顶部图例可隐藏/显示特定币种</p>
+    <p class="subtitle">数据来源: CoinGecko API | 自动每日更新 | 采用对数坐标轴</p>
 
     <div class="card">
-        <h3>📈 历史价格走势监控面板</h3>
+        <h3>📈 8大主流币种历史价格走势</h3>
         <div id="chart">
             <div class="loading">⏳ 正在加载历史数据，请稍候...</div>
         </div>
@@ -66,38 +31,98 @@
         document.addEventListener('DOMContentLoaded', function() {
             console.log("页面加载完成，开始获取数据...");
             
-            fetch('./reports/macro_history.json')
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('HTTP 状态码: ' + response.status + ' (找不到文件)');
-                    }
-                    return response.json();
-                })
-                .then(data => {
-                    console.log("✅ 成功获取 JSON 数据，共", data.length, "天记录");
-                    renderChart(data);
-                })
-                .catch(error => {
-                    console.error("❌ 获取数据失败:", error);
-                    document.getElementById('chart').innerHTML = `
-                        <div class="error-msg">
-                            <h3>❌ 数据加载失败</h3>
-                            <p>可能的原因：</p>
-                            <ol style="text-align: left; display: inline-block;">
-                                <li>GitHub Actions 尚未成功运行，<code>reports/macro_history.json</code> 文件还不存在。</li>
-                                <li>仓库名称或路径不匹配（请确保 index.html 在根目录，reports 文件夹也在根目录）。</li>
-                                <li>浏览器缓存问题，请尝试按 Ctrl + F5 强制刷新。</li>
-                            </ol>
-                            <p><strong>详细错误信息:</strong> ${error.message}</p>
-                        </div>
-                    `;
-                });
+            const jsonPaths = ['reports/macro_history.json', './reports/macro_history.json'];
+            let currentPathIndex = 0;
+
+            function tryFetch() {
+                const path = jsonPaths[currentPathIndex];
+                console.log(`尝试读取: ${path}`);
+                
+                fetch(path)
+                    .then(response => {
+                        if (!response.ok) throw new Error(`HTTP 状态码: ${response.status} (文件未找到)`);
+                        return response.json();
+                    })
+                    .then(data => {
+                        console.log("✅ 成功获取 JSON 数据，共", data.length, "天记录");
+                        renderChart(data);
+                    })
+                    .catch(error => {
+                        console.error("❌ 获取数据失败:", error);
+                        if (currentPathIndex < jsonPaths.length - 1) {
+                            currentPathIndex++;
+                            tryFetch();
+                        } else {
+                            document.getElementById('chart').innerHTML = `
+                                <div class="error-msg">
+                                    <h3>❌ 数据加载失败</h3>
+                                    <p>可能的原因：</p>
+                                    <ol style="text-align: left; display: inline-block;">
+                                        <li>你正在<strong>本地双击</strong>打开此文件 (file://)。请必须使用 GitHub Pages 的 <strong>https://</strong> 网址打开！</li>
+                                        <li>GitHub Actions 尚未成功运行，<code>reports/macro_history.json</code> 文件还不存在。</li>
+                                        <li>浏览器缓存问题，请按 <strong>Ctrl + F5</strong> (Mac: Cmd + Shift + R) 强制刷新。</li>
+                                    </ol>
+                                    <p><strong>详细错误:</strong> ${error.message}</p>
+                                </div>
+                            `;
+                        }
+                    });
+            }
+            
+            tryFetch();
         });
 
         function renderChart(data) {
-            const chartDom = document.getElementById('chart');
-            const myChart = echarts.init(chartDom);
+            try {
+                const chartDom = document.getElementById('chart');
+                chartDom.innerHTML = ''; 
+                const myChart = echarts.init(chartDom);
 
-            const dates = data.map(item => item.date);
+                const dates = data.map(item => item.date);
 
-            const getPriceArray = (coinId) => data.map(item
+                const getPrices = (coinId) => data.map(day => {
+                    const coin = day.coins.find(c => c.id === coinId);
+                    return coin ? coin.current_price : null;
+                });
+
+                const option = {
+                    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+                    legend: {
+                        data: ['BTC', 'ETH', 'SOL', 'ADA', 'DOT', 'AVAX', 'NEAR', 'ATOM'],
+                        top: 10, textStyle: { fontSize: 12 }
+                    },
+                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                    xAxis: { type: 'category', boundaryGap: false, data: dates },
+                    yAxis: {
+                        type: 'log', 
+                        scale: true, 
+                        axisLabel: { formatter: '${value}' }
+                    },
+                    series: [
+                        { name: 'BTC', type: 'line', data: getPrices('bitcoin'), smooth: true, itemStyle: { color: '#F7931A' }, emphasis: { focus: 'series' } },
+                        { name: 'ETH', type: 'line', data: getPrices('ethereum'), smooth: true, itemStyle: { color: '#627EEA' }, emphasis: { focus: 'series' } },
+                        { name: 'SOL', type: 'line', data: getPrices('solana'), smooth: true, itemStyle: { color: '#9945FF' }, emphasis: { focus: 'series' } },
+                        { name: 'ADA', type: 'line', data: getPrices('cardano'), smooth: true, itemStyle: { color: '#0033AD' }, emphasis: { focus: 'series' } },
+                        { name: 'DOT', type: 'line', data: getPrices('polkadot'), smooth: true, itemStyle: { color: '#E6007A' }, emphasis: { focus: 'series' } },
+                        { name: 'AVAX', type: 'line', data: getPrices('avalanche-2'), smooth: true, itemStyle: { color: '#E84142' }, emphasis: { focus: 'series' } },
+                        { name: 'NEAR', type: 'line', data: getPrices('near'), smooth: true, itemStyle: { color: '#00C08B' }, emphasis: { focus: 'series' } },
+                        { name: 'ATOM', type: 'line', data: getPrices('cosmos'), smooth: true, itemStyle: { color: '#2E3148' }, emphasis: { focus: 'series' } }
+                    ]
+                };
+
+                myChart.setOption(option);
+                window.addEventListener('resize', () => myChart.resize());
+                
+            } catch (err) {
+                console.error("图表渲染时发生致命错误:", err);
+                document.getElementById('chart').innerHTML = `
+                    <div class="error-msg">
+                        <h3>❌ 图表渲染失败</h3>
+                        <p>数据格式可能不正确。详细错误: ${err.message}</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,9 +18,9 @@ import (
 )
 
 const (
-	maxBytes       = 5 * 1024 * 1024
-	cryptoFileName = "crypto_history.csv"
-	intervalDays   = 1
+	maxBytes     = 5 * 1024 * 1024
+	reportsDir   = "reports" 
+	intervalDays = 1
 )
 
 var httpClient = &http.Client{
@@ -35,7 +34,6 @@ func doRequest(url string) (*http.Response, error) {
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 	req.Header.Set("Accept", "application/json, text/plain, */*")
-	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
 
 	var resp *http.Response
 	for i := 0; i < 3; i++ {
@@ -75,8 +73,8 @@ func main() {
 	isCI := os.Getenv("GITHUB_ACTIONS") == "true"
 
 	fmt.Println("================================================================================")
-	fmt.Println(" 🌍 全球加密资产全景监控程序 (v9.1 智能环境版)")
-	fmt.Printf(" 💾 数据保存至: %s\n", cryptoFileName)
+	fmt.Println(" 🌍 8大主流加密资产宏观监控 (v10.0 月报归档版)")
+	fmt.Printf(" 💾 月度简报 (TXT格式) 保存至: %s/ 目录下\n", reportsDir)
 	if isCI {
 		fmt.Println(" 🤖 运行模式: GitHub Actions (单次执行后自动退出)")
 	} else {
@@ -84,20 +82,18 @@ func main() {
 	}
 	fmt.Println("================================================================================\n")
 
-	headers := []string{
-		"采集时间 (UTC+8)", "类别", "代码/ID", "名称/符号",
-		"价格 (USD)", "1天价格涨幅 (%)", "市值 (USD)", "1天市值涨幅 (%)", "24h体量 (USD)", "1天体量涨幅 (%)",
+	if err := os.MkdirAll(reportsDir, 0755); err != nil {
+		fmt.Printf("❌ 无法创建 %s 目录: %v\n", reportsDir, err)
+		return
 	}
-
-	repairAndEnsureCSV(cryptoFileName, headers)
 
 	for {
 		fmt.Printf("\n[%s] 🚀 正在发起网络请求，请稍候...\n", time.Now().In(loc).Format("2006-01-02 15:04:05"))
 
-		successCrypto := fetchAndSaveCryptoData(p, caser, loc)
+		success := fetchAndSaveMacroData(p, caser, loc)
 
 		if isCI {
-			if successCrypto {
+			if success {
 				fmt.Println("✅ [CI] 单次任务成功完成，准备退出。")
 			} else {
 				fmt.Println("⚠️ [CI] 单次任务失败，准备退出。")
@@ -108,13 +104,12 @@ func main() {
 		now := time.Now().In(loc)
 		nextRun := now.Add(time.Duration(intervalDays) * 24 * time.Hour)
 		duration := nextRun.Sub(now)
-
 		if duration <= 0 {
 			duration = 24 * time.Hour
 		}
 
 		fmt.Println("--------------------------------------------------------------------------------")
-		if successCrypto {
+		if success {
 			fmt.Printf("✅ 任务成功完成。程序将休眠，等待下次执行。\n")
 		} else {
 			fmt.Printf("⚠️ 任务失败。程序仍将休眠，等待下个周期重试。\n")
@@ -133,58 +128,10 @@ func main() {
 	}
 }
 
-func repairAndEnsureCSV(fileName string, headers []string) {
-	if _, err := os.Stat(fileName); err == nil {
-		file, err := os.Open(fileName)
-		if err == nil {
-			reader := csv.NewReader(file)
-			firstRow, err := reader.Read()
-			file.Close()
-
-			if err == nil && len(firstRow) == len(headers) {
-				match := true
-				for i, h := range headers {
-					if firstRow[i] != h {
-						match = false
-						break
-					}
-				}
-				if match {
-					fmt.Printf("✅ 检测到正常且表头匹配的文件: %s，将继续安全追加数据。\n", fileName)
-					return
-				}
-			}
-		}
-
-		backupName := fileName + ".backup_" + time.Now().Format("20060102_150405")
-		fmt.Printf("⚠️ 检测到文件 %s 异常或表头不匹配。\n", fileName)
-		fmt.Printf("🔧 正在执行自愈：将旧文件安全备份为 %s...\n", backupName)
-		_ = os.Rename(fileName, backupName)
-	}
-
-	fmt.Printf("ℹ️  正在创建/重置全新的: %s\n", fileName)
-	file, err := os.OpenFile(fileName, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		fmt.Printf("❌ 创建文件 %s 失败: %v\n", fileName, err)
-		return
-	}
-	defer file.Close()
-
-	writer := csv.NewWriter(file)
-	if err := writer.Write(headers); err != nil {
-		fmt.Printf("❌ 写入 %s 表头失败: %v\n", fileName, err)
-		return
-	}
-	writer.Flush()
-	fmt.Printf("✅ 已创建新文件并写入最新 10 列表头: %s\n", fileName)
-}
-
-func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Location) bool {
+func fetchAndSaveMacroData(p *message.Printer, caser cases.Caser, loc *time.Location) bool {
 	requestedCoins := []string{
-		"bitcoin", "ethereum", "ripple",
-		"solana", "cosmos", "cardano", "polkadot", "avalanche-2", "near", "pax-gold",
-		"starknet", "polygon-ecosystem-token",
-		"celestia", "neutron-3", "agoric", "persistence", "juno-network",
+		"bitcoin", "ethereum", "solana", "near", 
+		"avalanche-2", "cosmos", "polkadot", "cardano",
 	}
 
 	coinList := strings.Join(requestedCoins, ",")
@@ -192,30 +139,30 @@ func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Loc
 
 	resp, err := doRequest(url)
 	if err != nil {
-		fmt.Printf("❌ [Crypto] 网络请求失败: %v\n", err)
+		fmt.Printf("❌ [Macro] 网络请求失败: %v\n", err)
 		return false
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusTooManyRequests {
-		fmt.Println("❌ [Crypto] API 触发限流 (429)，重试后仍失败。")
+		fmt.Println("❌ [Macro] API 触发限流 (429)，重试后仍失败。")
 		return false
 	}
 	if resp.StatusCode != http.StatusOK {
-		fmt.Printf("❌ [Crypto] API 返回异常状态码: %d\n", resp.StatusCode)
+		fmt.Printf("❌ [Macro] API 返回异常状态码: %d\n", resp.StatusCode)
 		return false
 	}
 
 	limitedReader := io.LimitReader(resp.Body, int64(maxBytes))
 	body, err := io.ReadAll(limitedReader)
 	if err != nil {
-		fmt.Printf("❌ [Crypto] 读取数据失败: %v\n", err)
+		fmt.Printf("❌ [Macro] 读取数据失败: %v\n", err)
 		return false
 	}
 
 	var results []CoinData
 	if err := json.Unmarshal(body, &results); err != nil {
-		fmt.Printf("❌ [Crypto] 解析 JSON 失败: %v\n", err)
+		fmt.Printf("❌ [Macro] 解析 JSON 失败: %v\n", err)
 		return false
 	}
 
@@ -223,65 +170,45 @@ func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Loc
 		return results[i].MarketCap > results[j].MarketCap
 	})
 
-	fmt.Println("📋 【Crypto 现货数据 (已按市值降序排列)】")
+	fmt.Println("📋 【8大主流币种快照 (已按市值降序排列)】")
 	fmt.Printf("📥 请求: %d 个 | ✅ 获取: %d 个\n", len(requestedCoins), len(results))
 
-	file, err := os.OpenFile(cryptoFileName, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		fmt.Printf("❌ [Crypto] 无法打开 CSV 文件: %v\n", err)
-		return false
-	}
-	defer file.Close()
-
-	writer := csv.NewWriter(file)
-	defer writer.Flush()
 	nowStr := time.Now().In(loc).Format("2006-01-02 15:04:05")
+	now := time.Now().In(loc)
+	
+	filename := fmt.Sprintf("%s/macro_%d_%02d.txt", reportsDir, now.Year(), now.Month())
 
-	for _, coin := range results {
+	var txtBuilder strings.Builder
+	txtBuilder.WriteString("\n========================================\n")
+	txtBuilder.WriteString(fmt.Sprintf("📅 采集时间: %s (UTC+8)\n", nowStr))
+	txtBuilder.WriteString("📊 类别: Macro_Top8 (8大主流币种快照)\n")
+	txtBuilder.WriteString("========================================\n")
+
+	for i, coin := range results {
 		priceStr := p.Sprintf("$%.2f", coin.CurrentPrice)
-		volumeStr := p.Sprintf("$%.2f", coin.TotalVolume)
-		marketCapStr := p.Sprintf("$%.2f", coin.MarketCap)
-
-		change1dStr := "N/A"
+		changeStr := "N/A"
 		if coin.Change1d != nil {
-			change1dStr = fmt.Sprintf("%+.2f%%", *coin.Change1d)
+			changeStr = fmt.Sprintf("%+.2f%%", *coin.Change1d)
 		}
+		mcapStr := p.Sprintf("$%.0f", coin.MarketCap)
 
-		mcapChange1dStr := "N/A"
-		if coin.MarketCapChange1d != nil {
-			mcapChange1dStr = fmt.Sprintf("%+.2f%%", *coin.MarketCapChange1d)
-		}
-
-		fmt.Printf("  %-12s | %-6s | %10s | %10s | %14s | %10s | %14s | %8s\n",
-			caser.String(coin.ID), strings.ToUpper(coin.Symbol),
-			priceStr, change1dStr, marketCapStr, mcapChange1dStr, volumeStr, "N/A")
-
-		change1dVal := "N/A"
-		if coin.Change1d != nil {
-			change1dVal = fmt.Sprintf("%.2f", *coin.Change1d)
-		}
-
-		mcapChange1dVal := "N/A"
-		if coin.MarketCapChange1d != nil {
-			mcapChange1dVal = fmt.Sprintf("%.2f", *coin.MarketCapChange1d)
-		}
-
-		record := []string{
-			nowStr, "Crypto", coin.ID, strings.ToUpper(coin.Symbol),
-			fmt.Sprintf("%.2f", coin.CurrentPrice),
-			change1dVal,
-			fmt.Sprintf("%.2f", coin.MarketCap),
-			mcapChange1dVal,
-			fmt.Sprintf("%.2f", coin.TotalVolume),
-			"N/A",
-		}
-		writer.Write(record)
+		txtBuilder.WriteString(fmt.Sprintf("%2d. %-15s | 价格: %10s | 24h: %7s | 市值: %15s\n",
+			i+1, strings.ToUpper(coin.Symbol), priceStr, changeStr, mcapStr))
 	}
+	txtBuilder.WriteString("----------------------------------------\n")
 
-	if err := writer.Error(); err != nil {
-		fmt.Printf("❌ [Crypto] CSV 刷入磁盘失败: %v\n", err)
+	txtFile, err := os.OpenFile(filename, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		fmt.Printf("❌ [TXT] 无法打开/创建文件 %s: %v\n", filename, err)
 		return false
 	}
-	fmt.Println("💾 [Crypto] 数据已成功追加。")
+	defer txtFile.Close()
+
+	if _, err := txtFile.WriteString(txtBuilder.String()); err != nil {
+		fmt.Printf("❌ [TXT] 写入文件失败: %v\n", err)
+		return false
+	}
+	
+	fmt.Printf("💾 [TXT] 当日快照已成功追加至: %s\n", filename)
 	return true
 }

@@ -87,6 +87,7 @@
                 .then(data => {
                     globalData = data;
                     renderSummary(data[data.length - 1]);
+                    initChart(); 
                     renderChart();
                 })
                 .catch(error => {
@@ -144,15 +145,17 @@
             renderChart();
         }
 
+        function initChart() {
+            const chartDom = document.getElementById('chart');
+            chartDom.innerHTML = ''; 
+            myChart = echarts.init(chartDom);
+        }
+
         function renderChart() {
-            if (!globalData.length) return;
+            if (!globalData.length || !myChart) return;
 
             let displayData = currentDays === 0 ? globalData : globalData.slice(-currentDays);
             const dates = displayData.map(item => item.date);
-
-            const chartDom = document.getElementById('chart');
-            if (!myChart) myChart = echarts.init(chartDom);
-            chartDom.innerHTML = '';
 
             const series = coinConfig.map(config => {
                 const data = displayData.map(day => {
@@ -162,12 +165,12 @@
 
                 return {
                     name: config.name,
-                    type: 'line', 
+                    type: 'line',
                     data: data,
                     smooth: true,
                     itemStyle: { color: config.color },
                     emphasis: { focus: 'series' },
-                    lineStyle: { width: currentType === 'price' ? 2 : 3 } 
+                    lineStyle: { width: currentType === 'price' ? 2 : 3 }
                 };
             });
 

@@ -1,15 +1,15 @@
-name: Daily Crypto Monitor
+name: Daily Macro Monitor
 
 on:
   schedule:
-    - cron: '0 0 * * *'
-  workflow_dispatch: 
+    - cron: '0 0 * * *' # 每天 UTC 00:00 (北京时间 08:00)
+  workflow_dispatch:
 
 jobs:
   fetch-data:
     runs-on: ubuntu-latest
     permissions:
-      contents: write 
+      contents: write
 
     steps:
       - name: Checkout code
@@ -23,14 +23,18 @@ jobs:
       - name: Install dependencies
         run: go mod tidy
 
-      - name: Run Crypto Monitor
+      - name: Run Macro Monitor
         run: go run main.go
 
-      - name: Commit and Push CSV
+      - name: Commit and Push Reports
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add crypto_history.csv
-          # 只有当 CSV 文件有更新时才执行 commit
-          git diff --staged --quiet || git commit -m "📊 Daily update: crypto_history.csv"
+          
+          # 🎯 追踪 reports 目录下的所有 txt 文件
+          git add reports/*.txt
+          
+          # 只有当有文件更新时才 commit
+          git diff --staged --quiet || git commit -m "📊 Daily update: macro reports"
+          
           git push

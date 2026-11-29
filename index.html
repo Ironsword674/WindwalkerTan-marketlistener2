@@ -10,118 +10,199 @@
         h1 { text-align: center; color: #333; margin-bottom: 10px; }
         .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
         .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-        #chart { width: 100%; height: 600px; }
+        
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .coin-card { background: #f8f9fa; border-radius: 6px; padding: 15px; text-align: center; border-left: 4px solid #ccc; }
+        .coin-card h4 { margin: 0 0 10px 0; font-size: 16px; color: #333; }
+        .coin-price { font-size: 18px; font-weight: bold; color: #333; margin-bottom: 5px; }
+        .coin-change { font-size: 14px; font-weight: 600; }
+        .coin-mcap { font-size: 12px; color: #666; margin-top: 5px; }
+        .text-green { color: #00c853; }
+        .text-red { color: #d32f2f; }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .btn-group { display: flex; gap: 5px; }
+        .btn { padding: 6px 16px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+        .btn:hover { background: #f0f0f0; }
+        .btn.active { background: #007bff; color: white; border-color: #007bff; }
+
+        #chart { width: 100%; height: 500px; }
         .loading { text-align: center; padding: 100px 0; color: #666; font-size: 18px; }
-        .error-msg { text-align: center; padding: 50px 20px; color: #d32f2f; background: #ffebee; border-radius: 8px; line-height: 1.6; }
+        .error-msg { text-align: center; padding: 50px 20px; color: #d32f2f; background: #ffebee; border-radius: 8px; }
     </style>
 </head>
 <body>
 
     <h1>🌍 8大主流加密资产宏观监控</h1>
-    <p class="subtitle">数据来源: CoinGecko API | 自动每日更新 | 采用对数坐标轴</p>
+    <p class="subtitle">数据来源: CoinGecko API | 自动每日更新 | 价格 vs 市值双维度对比</p>
 
     <div class="card">
-        <h3>📈 8大主流币种历史价格走势</h3>
+        <h3>📊 当前宏观数据快照</h3>
+        <div id="summary-grid" class="summary-grid">
+            <div class="loading" style="padding: 20px;">加载中...</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="controls">
+            <h3 style="margin: 0;">📈 历史趋势分析</h3>
+            <div class="btn-group">
+                <button class="btn active" onclick="setTimeRange(7)">近 7 天</button>
+                <button class="btn" onclick="setTimeRange(30)">近 30 天</button>
+                <button class="btn" onclick="setTimeRange(0)">全部历史</button>
+            </div>
+            <div class="btn-group">
+                <button class="btn active" id="btn-price" onclick="setChartType('price')">💰 价格折线</button>
+                <button class="btn" id="btn-mcap" onclick="setChartType('mcap')">🏛️ 市值折线</button>
+            </div>
+        </div>
         <div id="chart">
             <div class="loading">⏳ 正在加载历史数据，请稍候...</div>
         </div>
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log("页面加载完成，开始获取数据...");
-            
-            const jsonPaths = ['reports/macro_history.json', './reports/macro_history.json'];
-            let currentPathIndex = 0;
+        let globalData = [];
+        let currentDays = 7;
+        let currentType = 'price';
+        let myChart = null;
 
-            function tryFetch() {
-                const path = jsonPaths[currentPathIndex];
-                console.log(`尝试读取: ${path}`);
-                
-                fetch(path)
-                    .then(response => {
-                        if (!response.ok) throw new Error(`HTTP 状态码: ${response.status} (文件未找到)`);
-                        return response.json();
-                    })
-                    .then(data => {
-                        console.log("✅ 成功获取 JSON 数据，共", data.length, "天记录");
-                        renderChart(data);
-                    })
-                    .catch(error => {
-                        console.error("❌ 获取数据失败:", error);
-                        if (currentPathIndex < jsonPaths.length - 1) {
-                            currentPathIndex++;
-                            tryFetch();
-                        } else {
-                            document.getElementById('chart').innerHTML = `
-                                <div class="error-msg">
-                                    <h3>❌ 数据加载失败</h3>
-                                    <p>可能的原因：</p>
-                                    <ol style="text-align: left; display: inline-block;">
-                                        <li>你正在<strong>本地双击</strong>打开此文件 (file://)。请必须使用 GitHub Pages 的 <strong>https://</strong> 网址打开！</li>
-                                        <li>GitHub Actions 尚未成功运行，<code>reports/macro_history.json</code> 文件还不存在。</li>
-                                        <li>浏览器缓存问题，请按 <strong>Ctrl + F5</strong> (Mac: Cmd + Shift + R) 强制刷新。</li>
-                                    </ol>
-                                    <p><strong>详细错误:</strong> ${error.message}</p>
-                                </div>
-                            `;
-                        }
-                    });
-            }
-            
-            tryFetch();
+        const coinConfig = [
+            { id: 'bitcoin', name: 'BTC', color: '#F7931A' },
+            { id: 'ethereum', name: 'ETH', color: '#627EEA' },
+            { id: 'solana', name: 'SOL', color: '#9945FF' },
+            { id: 'cardano', name: 'ADA', color: '#0033AD' },
+            { id: 'polkadot', name: 'DOT', color: '#E6007A' },
+            { id: 'avalanche-2', name: 'AVAX', color: '#E84142' },
+            { id: 'near', name: 'NEAR', color: '#00C08B' },
+            { id: 'cosmos', name: 'ATOM', color: '#2E3148' }
+        ];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            fetch('reports/macro_history.json')
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    globalData = data;
+                    renderSummary(data[data.length - 1]);
+                    renderChart();
+                })
+                .catch(error => {
+                    document.getElementById('chart').innerHTML = `
+                        <div class="error-msg">
+                            <h3>❌ 数据加载失败</h3>
+                            <p>请确保 GitHub Actions 已成功运行并生成了 <code>reports/macro_history.json</code>。</p>
+                            <p>详细错误: ${error.message}</p>
+                        </div>`;
+                    document.getElementById('summary-grid').innerHTML = '';
+                });
         });
 
-        function renderChart(data) {
-            try {
-                const chartDom = document.getElementById('chart');
-                chartDom.innerHTML = ''; 
-                const myChart = echarts.init(chartDom);
+        function renderSummary(latestDay) {
+            const grid = document.getElementById('summary-grid');
+            grid.innerHTML = '';
+            
+            const sortedCoins = coinConfig.map(config => {
+                return latestDay.coins.find(c => c.id === config.id) || { id: config.id, current_price: 0, price_change_percentage_24h: 0, market_cap: 0 };
+            });
 
-                const dates = data.map(item => item.date);
-
-                const getPrices = (coinId) => data.map(day => {
-                    const coin = day.coins.find(c => c.id === coinId);
-                    return coin ? coin.current_price : null;
-                });
-
-                const option = {
-                    tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-                    legend: {
-                        data: ['BTC', 'ETH', 'SOL', 'ADA', 'DOT', 'AVAX', 'NEAR', 'ATOM'],
-                        top: 10, textStyle: { fontSize: 12 }
-                    },
-                    grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-                    xAxis: { type: 'category', boundaryGap: false, data: dates },
-                    yAxis: {
-                        type: 'log', 
-                        scale: true, 
-                        axisLabel: { formatter: '${value}' }
-                    },
-                    series: [
-                        { name: 'BTC', type: 'line', data: getPrices('bitcoin'), smooth: true, itemStyle: { color: '#F7931A' }, emphasis: { focus: 'series' } },
-                        { name: 'ETH', type: 'line', data: getPrices('ethereum'), smooth: true, itemStyle: { color: '#627EEA' }, emphasis: { focus: 'series' } },
-                        { name: 'SOL', type: 'line', data: getPrices('solana'), smooth: true, itemStyle: { color: '#9945FF' }, emphasis: { focus: 'series' } },
-                        { name: 'ADA', type: 'line', data: getPrices('cardano'), smooth: true, itemStyle: { color: '#0033AD' }, emphasis: { focus: 'series' } },
-                        { name: 'DOT', type: 'line', data: getPrices('polkadot'), smooth: true, itemStyle: { color: '#E6007A' }, emphasis: { focus: 'series' } },
-                        { name: 'AVAX', type: 'line', data: getPrices('avalanche-2'), smooth: true, itemStyle: { color: '#E84142' }, emphasis: { focus: 'series' } },
-                        { name: 'NEAR', type: 'line', data: getPrices('near'), smooth: true, itemStyle: { color: '#00C08B' }, emphasis: { focus: 'series' } },
-                        { name: 'ATOM', type: 'line', data: getPrices('cosmos'), smooth: true, itemStyle: { color: '#2E3148' }, emphasis: { focus: 'series' } }
-                    ]
-                };
-
-                myChart.setOption(option);
-                window.addEventListener('resize', () => myChart.resize());
+            sortedCoins.forEach(coin => {
+                const config = coinConfig.find(c => c.id === coin.id);
+                const change = coin.price_change_percentage_24h || 0;
+                const changeClass = change >= 0 ? 'text-green' : 'text-red';
+                const changeSign = change >= 0 ? '+' : '';
                 
-            } catch (err) {
-                console.error("图表渲染时发生致命错误:", err);
-                document.getElementById('chart').innerHTML = `
-                    <div class="error-msg">
-                        <h3>❌ 图表渲染失败</h3>
-                        <p>数据格式可能不正确。详细错误: ${err.message}</p>
+                let mcapStr = '$0';
+                if (coin.market_cap >= 1e9) mcapStr = '$' + (coin.market_cap / 1e9).toFixed(2) + 'B';
+                else if (coin.market_cap >= 1e6) mcapStr = '$' + (coin.market_cap / 1e6).toFixed(2) + 'M';
+
+                grid.innerHTML += `
+                    <div class="coin-card" style="border-left-color: ${config.color}">
+                        <h4>${config.name}</h4>
+                        <div class="coin-price">$${coin.current_price.toLocaleString()}</div>
+                        <div class="coin-change ${changeClass}">${changeSign}${change.toFixed(2)}%</div>
+                        <div class="coin-mcap">市值: ${mcapStr}</div>
                     </div>
                 `;
-            }
+            });
+        }
+
+        function setTimeRange(days) {
+            currentDays = days;
+            document.querySelectorAll('.controls .btn-group:first-child .btn').forEach((btn, index) => {
+                btn.classList.toggle('active', (days === 7 && index === 0) || (days === 30 && index === 1) || (days === 0 && index === 2));
+            });
+            renderChart();
+        }
+
+        function setChartType(type) {
+            currentType = type;
+            document.getElementById('btn-price').classList.toggle('active', type === 'price');
+            document.getElementById('btn-mcap').classList.toggle('active', type === 'mcap');
+            renderChart();
+        }
+
+        function renderChart() {
+            if (!globalData.length) return;
+
+            let displayData = currentDays === 0 ? globalData : globalData.slice(-currentDays);
+            const dates = displayData.map(item => item.date);
+
+            const chartDom = document.getElementById('chart');
+            if (!myChart) myChart = echarts.init(chartDom);
+            chartDom.innerHTML = '';
+
+            const series = coinConfig.map(config => {
+                const data = displayData.map(day => {
+                    const coin = day.coins.find(c => c.id === config.id);
+                    return currentType === 'price' ? (coin ? coin.current_price : null) : (coin ? coin.market_cap : null);
+                });
+
+                return {
+                    name: config.name,
+                    type: 'line', 
+                    data: data,
+                    smooth: true,
+                    itemStyle: { color: config.color },
+                    emphasis: { focus: 'series' },
+                    lineStyle: { width: currentType === 'price' ? 2 : 3 } 
+                };
+            });
+
+            const option = {
+                tooltip: { 
+                    trigger: 'axis', 
+                    axisPointer: { type: 'cross' },
+                    formatter: function(params) {
+                        let result = params[0].axisValue + '<br/>';
+                        params.forEach(param => {
+                            const value = currentType === 'price' 
+                                ? '$' + param.value.toLocaleString()
+                                : '$' + (param.value / 1e9).toFixed(2) + 'B';
+                            result += `${param.marker} ${param.seriesName}: ${value}<br/>`;
+                        });
+                        return result;
+                    }
+                },
+                legend: { data: coinConfig.map(c => c.name), top: 10, textStyle: { fontSize: 12 } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', boundaryGap: false, data: dates },
+                yAxis: {
+                    type: 'log',
+                    scale: true,
+                    axisLabel: { 
+                        formatter: currentType === 'price' 
+                            ? '${value}' 
+                            : function(value) { return '$' + (value / 1e9).toFixed(1) + 'B'; }
+                    }
+                },
+                series: series
+            };
+
+            myChart.setOption(option, true);
+            window.addEventListener('resize', () => myChart.resize());
         }
     </script>
 </body>

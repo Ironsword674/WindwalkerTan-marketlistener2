@@ -35,26 +35,13 @@ type CoinData struct {
 	CurrentPrice      float64  `json:"current_price"`
 	TotalVolume       float64  `json:"total_volume"`
 	MarketCap         float64  `json:"market_cap"`
-	Change7d          *float64 `json:"price_change_percentage_7d_in_currency"`
-	MarketCapChange7d *float64 `json:"market_cap_change_percentage_7d_in_currency"`
+	Change1d          *float64 `json:"price_change_percentage_24h"`          
+	MarketCapChange1d *float64 `json:"market_cap_change_percentage_24h"`     
 }
 
 type TradFiAsset struct {
 	Symbol string
 	Name   string
-}
-
-type ChartResponse struct {
-	Chart struct {
-		Result []struct {
-			Indicators struct {
-				Quote []struct {
-					Close []float64 `json:"close"`
-				} `json:"quote"`
-			} `json:"indicators"`
-		} `json:"result"`
-		Error interface{} `json:"error"`
-	} `json:"chart"`
 }
 
 func main() {
@@ -66,14 +53,14 @@ func main() {
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 
 	fmt.Println("================================================================================")
-	fmt.Println(" 🌍 全球宏观与加密资产全景监控程序 (终极对齐版)")
+	fmt.Println(" 🌍 全球宏观与加密资产全景监控程序 (v8.1 1天维度对齐版)")
 	fmt.Printf(" 💾 加密现货数据保存至: %s\n", cryptoFileName)
 	fmt.Printf(" 💾 传统金融现货数据保存至: %s\n", tradFiFileName)
 	fmt.Println("================================================================================\n")
 
 	headers := []string{
 		"采集时间 (UTC+8)", "类别", "代码/ID", "名称/符号",
-		"价格 (USD)", "7天价格涨幅 (%)", "24h体量 (USD)", "7天体量涨幅 (%)", "市值 (USD)", "7天市值涨幅 (%)",
+		"价格 (USD)", "1天价格涨幅 (%)", "24h体量 (USD)", "1天体量涨幅 (%)", "市值 (USD)", "1天市值涨幅 (%)",
 	}
 
 	repairAndEnsureCSV(cryptoFileName, headers)
@@ -139,7 +126,7 @@ func repairAndEnsureCSV(fileName string, headers []string) {
 		backupName := fileName + ".backup_" + time.Now().Format("20060102_150405")
 		fmt.Printf("⚠️ 检测到文件 %s 异常或表头不匹配。\n", fileName)
 		fmt.Printf("🔧 正在执行自愈：将旧文件安全备份为 %s...\n", backupName)
-		_ = os.Rename(fileName, backupName) 
+		_ = os.Rename(fileName, backupName)
 	}
 
 	fmt.Printf("ℹ️  正在创建/重置全新的: %s\n", fileName)
@@ -163,7 +150,7 @@ func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Loc
 	requestedCoins := []string{
 		"bitcoin", "ethereum", "solana", "cosmos", "cardano",
 		"polkadot", "avalanche-2", "near", "pax-gold",
-		"starknet", "matic-network",
+		"starknet", "polygon-ecosystem-token", 
 		"celestia", "neutron-3", "agoric", "persistence",
 		"juno-network",
 	}
@@ -223,38 +210,38 @@ func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Loc
 		volumeStr := p.Sprintf("$%.2f", coin.TotalVolume)
 		marketCapStr := p.Sprintf("$%.2f", coin.MarketCap)
 
-		changeStr := "N/A"
-		if coin.Change7d != nil {
-			changeStr = fmt.Sprintf("%+.2f%%", *coin.Change7d)
+		change1dStr := "N/A"
+		if coin.Change1d != nil {
+			change1dStr = fmt.Sprintf("%+.2f%%", *coin.Change1d)
 		}
 
-		mcapChangeStr := "N/A"
-		if coin.MarketCapChange7d != nil {
-			mcapChangeStr = fmt.Sprintf("%+.2f%%", *coin.MarketCapChange7d)
+		mcapChange1dStr := "N/A"
+		if coin.MarketCapChange1d != nil {
+			mcapChange1dStr = fmt.Sprintf("%+.2f%%", *coin.MarketCapChange1d)
 		}
 
 		fmt.Printf("  %-12s | %-6s | %10s | %10s | %14s | %8s | %14s | %10s\n",
 			caser.String(coin.ID), strings.ToUpper(coin.Symbol),
-			priceStr, changeStr, volumeStr, "N/A", marketCapStr, mcapChangeStr)
+			priceStr, change1dStr, volumeStr, "N/A", marketCapStr, mcapChange1dStr)
 
-		changeVal := "N/A"
-		if coin.Change7d != nil {
-			changeVal = fmt.Sprintf("%.2f", *coin.Change7d)
+		change1dVal := "N/A"
+		if coin.Change1d != nil {
+			change1dVal = fmt.Sprintf("%.2f", *coin.Change1d)
 		}
 
-		mcapChangeVal := "N/A"
-		if coin.MarketCapChange7d != nil {
-			mcapChangeVal = fmt.Sprintf("%.2f", *coin.MarketCapChange7d)
+		mcapChange1dVal := "N/A"
+		if coin.MarketCapChange1d != nil {
+			mcapChange1dVal = fmt.Sprintf("%.2f", *coin.MarketCapChange1d)
 		}
 
 		record := []string{
 			nowStr, "Crypto", coin.ID, strings.ToUpper(coin.Symbol),
 			fmt.Sprintf("%.2f", coin.CurrentPrice),
-			changeVal,
+			change1dVal,
 			fmt.Sprintf("%.2f", coin.TotalVolume),
-			"N/A",
+			"N/A", 
 			fmt.Sprintf("%.2f", coin.MarketCap),
-			mcapChangeVal,
+			mcapChange1dVal,
 		}
 		writer.Write(record)
 	}
@@ -279,7 +266,7 @@ func fetchAndSaveTradFiData(p *message.Printer, caser cases.Caser, loc *time.Loc
 		{Symbol: "FETH", Name: "富达ETH ETF"},
 		{Symbol: "ETHE", Name: "灰度ETH ETF"},
 		{Symbol: "ARKK", Name: "ARKK创新ETF"},
-		{Symbol: "CRCL", Name: "Circle"}, 
+		{Symbol: "CRCL", Name: "Circle (USDC发行方，已上线)"},
 		{Symbol: "FXI", Name: "中国大盘ETF"},
 	}
 
@@ -314,7 +301,7 @@ func fetchAndSaveTradFiData(p *message.Printer, caser cases.Caser, loc *time.Loc
 			Result []struct {
 				Symbol                   string  `json:"symbol"`
 				RegularMarketPrice       float64 `json:"regularMarketPrice"`
-				RegularMarketChangePercent float64 `json:"regularMarketChangePercent"`
+				RegularMarketChangePercent float64 `json:"regularMarketChangePercent"` // 这就是 1 天涨跌幅
 				RegularMarketVolume      float64 `json:"regularMarketVolume"`
 				MarketCap                float64 `json:"marketCap"`
 			} `json:"result"`
@@ -332,65 +319,8 @@ func fetchAndSaveTradFiData(p *message.Printer, caser cases.Caser, loc *time.Loc
 		return false
 	}
 
-	type AssetData struct {
-		Price      float64
-		Vol        float64 
-		MCap       float64
-		Change7d   float64
-		IsFallback bool
-	}
-	resultMap := make(map[string]*AssetData)
-
-	for _, item := range yfResp.QuoteResponse.Result {
-		resultMap[item.Symbol] = &AssetData{
-			Price:      item.RegularMarketPrice,
-			Vol:        item.RegularMarketVolume,
-			MCap:       item.MarketCap,
-			Change7d:   item.RegularMarketChangePercent,
-			IsFallback: true,
-		}
-	}
-
 	fmt.Println("📋 【TradFi 现货数据 (按宏观相关性顺序)】")
 	fmt.Printf("📥 请求: %d 个 | ✅ 获取: %d 个\n", len(tradFiAssets), len(yfResp.QuoteResponse.Result))
-
-	for _, asset := range tradFiAssets {
-		symbol := asset.Symbol
-		chartURL := fmt.Sprintf("https://query1.finance.yahoo.com/v8/finance/chart/%s?range=7d&interval=1d", symbol)
-
-		func() {
-			chartResp, err := httpClient.Get(chartURL)
-			if err != nil {
-				return
-			}
-			defer chartResp.Body.Close()
-
-			chartBody, err := io.ReadAll(io.LimitReader(chartResp.Body, int64(maxBytes)))
-			if err != nil {
-				return
-			}
-
-			var chartData ChartResponse
-			if err := json.Unmarshal(chartBody, &chartData); err == nil {
-				if len(chartData.Chart.Result) > 0 {
-					res := chartData.Chart.Result[0]
-					if len(res.Indicators.Quote) > 0 && len(res.Indicators.Quote[0].Close) >= 2 {
-						closes := res.Indicators.Quote[0].Close
-						firstClose, lastClose := closes[0], closes[len(closes)-1]
-						if firstClose > 0 {
-							change7d := ((lastClose - firstClose) / firstClose) * 100
-							if data, exists := resultMap[symbol]; exists {
-								data.Change7d = change7d
-								data.IsFallback = false
-							}
-						}
-					}
-				}
-			}
-		}()
-
-		time.Sleep(150 * time.Millisecond)
-	}
 
 	file, err := os.OpenFile(tradFiFileName, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
@@ -404,32 +334,42 @@ func fetchAndSaveTradFiData(p *message.Printer, caser cases.Caser, loc *time.Loc
 	nowStr := time.Now().In(loc).Format("2006-01-02 15:04:05")
 
 	for _, asset := range tradFiAssets {
-		data, exists := resultMap[asset.Symbol]
-		if !exists || data.Price == 0 {
+		var found bool
+		var price, vol, mcap, change1d float64
+		
+		for _, item := range yfResp.QuoteResponse.Result {
+			if item.Symbol == asset.Symbol {
+				found = true
+				price = item.RegularMarketPrice
+				vol = item.RegularMarketVolume
+				mcap = item.MarketCap
+				change1d = item.RegularMarketChangePercent
+				break
+			}
+		}
+
+		if !found || price == 0 {
 			record := []string{nowStr, "TradFi", asset.Symbol, asset.Name, "N/A", "N/A", "N/A", "N/A", "N/A", "N/A"}
 			writer.Write(record)
 			continue
 		}
 
-		changeStr := fmt.Sprintf("%+.2f%%", data.Change7d)
-		if data.IsFallback {
-			changeStr += " (1d)"
-		}
+		change1dStr := fmt.Sprintf("%+.2f%%", change1d)
 
 		fmt.Printf("  %-10s | %-14s | %10s | %10s | %14s | %8s | %14s | %10s\n",
 			asset.Symbol, asset.Name,
-			p.Sprintf("$%.2f", data.Price), changeStr,
-			p.Sprintf("$%.0f", data.Vol), "N/A",
-			p.Sprintf("$%.0f", data.MCap), changeStr)
+			p.Sprintf("$%.2f", price), change1dStr,
+			p.Sprintf("$%.0f", vol), "N/A",
+			p.Sprintf("$%.0f", mcap), change1dStr)
 
 		record := []string{
 			nowStr, "TradFi", asset.Symbol, asset.Name,
-			fmt.Sprintf("%.2f", data.Price),
-			fmt.Sprintf("%.2f", data.Change7d),
-			fmt.Sprintf("%.0f", data.Vol),
-			"N/A",
-			fmt.Sprintf("%.0f", data.MCap),
+			fmt.Sprintf("%.2f", price),
+			fmt.Sprintf("%.2f", change1d),
+			fmt.Sprintf("%.0f", vol),
 			"N/A", 
+			fmt.Sprintf("%.0f", mcap),
+			fmt.Sprintf("%.2f", change1d), 
 		}
 		writer.Write(record)
 	}

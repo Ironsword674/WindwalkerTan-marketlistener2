@@ -32,7 +32,7 @@
         }
         #chart {
             width: 100%;
-            height: 500px; 
+            height: 600px; 
         }
         .loading {
             text-align: center;
@@ -53,10 +53,10 @@
 <body>
 
     <h1>🌍 8大主流加密资产宏观监控</h1>
-    <p class="subtitle">数据来源: CoinGecko API | 自动每日更新</p>
+    <p class="subtitle">数据来源: CoinGecko API | 自动每日更新 | 采用对数坐标轴</p>
 
     <div class="card">
-        <h3>📈 BTC 与 ETH 历史价格走势 (示例)</h3>
+        <h3>📈 8大主流币种历史价格走势</h3>
         <div id="chart">
             <div class="loading">⏳ 正在加载历史数据，请稍候...</div>
         </div>
@@ -68,13 +68,11 @@
             
             fetch('./reports/macro_history.json')
                 .then(response => {
-                    if (!response.ok) {
-                        throw new Error('HTTP 状态码: ' + response.status + ' (找不到文件)');
-                    }
+                    if (!response.ok) throw new Error('HTTP 状态码: ' + response.status);
                     return response.json();
                 })
                 .then(data => {
-                    console.log("✅ 成功获取 JSON 数据，共", data.length, "天记录:", data);
+                    console.log("✅ 成功获取 JSON 数据，共", data.length, "天记录");
                     renderChart(data);
                 })
                 .catch(error => {
@@ -82,14 +80,8 @@
                     document.getElementById('chart').innerHTML = `
                         <div class="error-msg">
                             <h3>❌ 数据加载失败</h3>
-                            <p>可能的原因：</p>
-                            <ol style="text-align: left; display: inline-block;">
-                                <li>GitHub Actions 尚未成功运行，<code>reports/macro_history.json</code> 文件还不存在。</li>
-                                <li>仓库名称或路径不匹配（请确保 index.html 在根目录，reports 文件夹也在根目录）。</li>
-                                <li>浏览器缓存问题，请尝试按 Ctrl + F5 强制刷新。</li>
-                            </ol>
-                            <p><strong>详细错误信息:</strong> ${error.message}</p>
-                            <p>👉 请按 <strong>F12</strong> 打开浏览器开发者工具，查看 "Console" (控制台) 标签页的红字报错。</p>
+                            <p>请确保 GitHub Actions 已成功运行并生成了 <code>reports/macro_history.json</code>。</p>
+                            <p><strong>详细错误:</strong> ${error.message}</p>
                         </div>
                     `;
                 });
@@ -100,108 +92,22 @@
             const myChart = echarts.init(chartDom);
 
             const dates = data.map(item => item.date);
-            const btcPrices = data.map(item => {
-                const coin = item.coins.find(c => c.id === 'bitcoin');
+
+            const getPrices = (coinId) => data.map(day => {
+                const coin = day.coins.find(c => c.id === coinId);
                 return coin ? coin.current_price : null;
             });
-            const ethPrices = data.map(item => {
-                const coin = item.coins.find(c => c.id === 'ethereum');
-                return coin ? coin.current_price : null;
-            });
+
+            const btcPrices = getPrices('bitcoin');
+            const ethPrices = getPrices('ethereum');
+            const solPrices = getPrices('solana');
+            const adaPrices = getPrices('cardano');
+            const dotPrices = getPrices('polkadot');
+            const avaxPrices = getPrices('avalanche-2');
+            const nearPrices = getPrices('near');
+            const atomPrices = getPrices('cosmos');
 
             const option = {
                 tooltip: {
                     trigger: 'axis',
                     axisPointer: { type: 'cross' }
-                },
-                legend: {
-                    data: ['Bitcoin (BTC)', 'Ethereum (ETH)'],
-                    top: 10
-                },
-                grid: {
-                    left: '3%',
-                    right: '4%',
-                    bottom: '3%',
-                    containLabel: true
-                },
-                xAxis: {
-                    type: 'category',
-                    boundaryGap: false,
-                    data: dates
-                },
-                yAxis: {
-                    type: 'value',
-                    scale: true, 
-                    axisLabel: {
-                        formatter: '${value}'
-                    }
-                },
-                series: [
-                    {
-                        name: 'Bitcoin (BTC)',
-                        type: 'line',
-                        data: btcPrices,
-                        smooth: true,
-                        itemStyle: { color: '#f7931a' }
-                    },
-                    {
-                        name: 'Ethereum (ETH)',
-                        type: 'line',
-                        data: ethPrices,
-                        smooth: true,
-                        itemStyle: { color: '#627eea' }
-                    },
-                    {
-                        name: 'Solana (SOL)',
-                        type: 'line',
-                        data: solPrices,
-                        smooth: true,
-                        itemStyle: { color: '#f7931a' }
-                    },
-                    {
-                        name: 'Cardano (ADA)',
-                        type: 'line',
-                        data: adaPrices,
-                        smooth: true,
-                        itemStyle: { color: '#f7931a' }
-                    },
-                    {
-                        name: 'Near Protocol (NEAR)',
-                        type: 'line',
-                        data: nearPrices,
-                        smooth: true,
-                        itemStyle: { color: '#f7931a' }
-                    },
-                    {
-                        name: 'Avalanche (AVAX)',
-                        type: 'line',
-                        data: avaxPrices,
-                        smooth: true,
-                        itemStyle: { color: '#f7931a' }
-                    },
-                    {
-                        name: 'Polkadot (DOT)',
-                        type: 'line',
-                        data: dotPrices,
-                        smooth: true,
-                        itemStyle: { color: '#f7931a' }
-                    },
-                    {
-                        name: 'Cosmos (ATOM)',
-                        type: 'line',
-                        data: atomPrices,
-                        smooth: true,
-                        itemStyle: { color: '#f7931a' }
-                    },
-                ]
-            };
-
-            myChart.setOption(option);
-
-            window.addEventListener('resize', function() {
-                myChart.resize();
-            });
-        }
-    </script>
-</body>
-</html>

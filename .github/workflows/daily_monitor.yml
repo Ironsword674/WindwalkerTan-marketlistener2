@@ -2,14 +2,14 @@ name: Daily Macro Monitor
 
 on:
   schedule:
-    - cron: '0 0 * * *' # 每天 UTC 00:00 (北京时间 08:00)
-  workflow_dispatch:
+    - cron: '0 0 * * *'
+  workflow_dispatch: 
 
 jobs:
   fetch-data:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write 
 
     steps:
       - name: Checkout code
@@ -31,10 +31,10 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           
-          # 🎯 追踪 reports 目录下的所有 txt 文件
-          git add reports/*.txt
+          # 🎯 关键修改：直接追踪整个 reports 目录，自动包含 .txt 和 .json
+          git add reports/
           
-          # 只有当有文件更新时才 commit
-          git diff --staged --quiet || git commit -m "📊 Daily update: macro reports"
+          # 只有当目录内有文件更新时才执行 commit
+          git diff --staged --quiet || git commit -m "📊 Daily update: macro txt & json history"
           
           git push

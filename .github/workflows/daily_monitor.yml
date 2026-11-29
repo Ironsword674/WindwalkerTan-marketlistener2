@@ -24,7 +24,7 @@ jobs:
         run: go mod tidy
 
       - name: Run Crypto Monitor
-        run: go run mainv8.go
+        run: go run main.go
 
       - name: Commit and Push CSV
         run: |

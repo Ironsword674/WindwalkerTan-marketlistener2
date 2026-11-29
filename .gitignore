@@ -28,6 +28,11 @@ go.work.sum
 
 # env file
 .env
+.env.local
+
+#macOS Linux temp
+.DS_Store
+Thumbs.db
 
 # Editor/IDE
 # .idea/

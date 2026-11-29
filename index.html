@@ -152,54 +152,52 @@
                         itemStyle: { color: '#627eea' }
                     },
                     {
-                        name: 'Bitcoin (BTC)',
+                        name: 'Solana (SOL)',
                         type: 'line',
-                        data: btcPrices,
+                        data: solPrices,
                         smooth: true,
                         itemStyle: { color: '#f7931a' }
                     },
                     {
-                        name: 'Bitcoin (BTC)',
+                        name: 'Cardano (ADA)',
                         type: 'line',
-                        data: btcPrices,
+                        data: adaPrices,
                         smooth: true,
                         itemStyle: { color: '#f7931a' }
                     },
                     {
-                        name: 'Bitcoin (BTC)',
+                        name: 'Near Protocol (NEAR)',
                         type: 'line',
-                        data: btcPrices,
+                        data: nearPrices,
                         smooth: true,
                         itemStyle: { color: '#f7931a' }
                     },
                     {
-                        name: 'Bitcoin (BTC)',
+                        name: 'Avalanche (AVAX)',
                         type: 'line',
-                        data: btcPrices,
+                        data: avaxPrices,
                         smooth: true,
                         itemStyle: { color: '#f7931a' }
                     },
                     {
-                        name: 'Bitcoin (BTC)',
+                        name: 'Polkadot (DOT)',
                         type: 'line',
-                        data: btcPrices,
+                        data: dotPrices,
                         smooth: true,
                         itemStyle: { color: '#f7931a' }
                     },
                     {
-                        name: 'Bitcoin (BTC)',
+                        name: 'Cosmos (ATOM)',
                         type: 'line',
-                        data: btcPrices,
+                        data: atomPrices,
                         smooth: true,
                         itemStyle: { color: '#f7931a' }
                     },
                 ]
             };
 
-            // 4. 渲染图表
             myChart.setOption(option);
 
-            // 5. 监听窗口大小变化，自适应调整图表
             window.addEventListener('resize', function() {
                 myChart.resize();
             });

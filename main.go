@@ -72,9 +72,16 @@ func main() {
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 
+	isCI := os.Getenv("GITHUB_ACTIONS") == "true"
+
 	fmt.Println("================================================================================")
-	fmt.Println(" 🌍 全球加密资产全景监控程序 (v9.0 极简专注版)")
+	fmt.Println(" 🌍 全球加密资产全景监控程序 (v9.1 智能环境版)")
 	fmt.Printf(" 💾 数据保存至: %s\n", cryptoFileName)
+	if isCI {
+		fmt.Println(" 🤖 运行模式: GitHub Actions (单次执行后自动退出)")
+	} else {
+		fmt.Println(" 💻 运行模式: 本地/服务器 (长期驻留运行)")
+	}
 	fmt.Println("================================================================================\n")
 
 	headers := []string{
@@ -88,6 +95,15 @@ func main() {
 		fmt.Printf("\n[%s] 🚀 正在发起网络请求，请稍候...\n", time.Now().In(loc).Format("2006-01-02 15:04:05"))
 
 		successCrypto := fetchAndSaveCryptoData(p, caser, loc)
+
+		if isCI {
+			if successCrypto {
+				fmt.Println("✅ [CI] 单次任务成功完成，准备退出。")
+			} else {
+				fmt.Println("⚠️ [CI] 单次任务失败，准备退出。")
+			}
+			return
+		}
 
 		now := time.Now().In(loc)
 		nextRun := now.Add(time.Duration(intervalDays) * 24 * time.Hour)
@@ -165,7 +181,7 @@ func repairAndEnsureCSV(fileName string, headers []string) {
 
 func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Location) bool {
 	requestedCoins := []string{
-		"bitcoin", "ethereum", "ripple", 
+		"bitcoin", "ethereum", "ripple",
 		"solana", "cosmos", "cardano", "polkadot", "avalanche-2", "near", "pax-gold",
 		"starknet", "polygon-ecosystem-token",
 		"celestia", "neutron-3", "agoric", "persistence", "juno-network",

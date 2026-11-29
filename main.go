@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	maxBytes     = 5 * 1024 * 1024
-	reportsDir   = "reports" 
-	intervalDays = 1
+	maxBytes       = 5 * 1024 * 1024
+	reportsDir     = "reports"
+	jsonHistoryFile = "reports/macro_history.json" 
+	intervalDays   = 1
 )
 
 var httpClient = &http.Client{
@@ -53,13 +54,16 @@ func doRequest(url string) (*http.Response, error) {
 }
 
 type CoinData struct {
-	ID                string   `json:"id"`
-	Symbol            string   `json:"symbol"`
-	CurrentPrice      float64  `json:"current_price"`
-	TotalVolume       float64  `json:"total_volume"`
-	MarketCap         float64  `json:"market_cap"`
-	Change1d          *float64 `json:"price_change_percentage_24h"`
-	MarketCapChange1d *float64 `json:"market_cap_change_percentage_24h"`
+	ID           string  `json:"id"`
+	Symbol       string  `json:"symbol"`
+	CurrentPrice float64 `json:"current_price"`
+	MarketCap    float64 `json:"market_cap"`
+	Change1d     float64 `json:"price_change_percentage_24h"` 
+}
+
+type DailyRecord struct {
+	Date  string     `json:"date"`   
+	Coins []CoinData `json:"coins"`
 }
 
 func main() {
@@ -73,8 +77,9 @@ func main() {
 	isCI := os.Getenv("GITHUB_ACTIONS") == "true"
 
 	fmt.Println("================================================================================")
-	fmt.Println(" 🌍 8大主流加密资产宏观监控 (v10.0 月报归档版)")
-	fmt.Printf(" 💾 月度简报 (TXT格式) 保存至: %s/ 目录下\n", reportsDir)
+	fmt.Println(" 🌍 8大主流加密资产宏观监控 (v10.1 双轨安全版)")
+	fmt.Printf(" 💾 人类阅读 (按月 TXT): %s/macro_YYYY_MM.txt\n", reportsDir)
+	fmt.Printf(" 💾 前端画图 (全量 JSON): %s\n", jsonHistoryFile)
 	if isCI {
 		fmt.Println(" 🤖 运行模式: GitHub Actions (单次执行后自动退出)")
 	} else {
@@ -160,12 +165,29 @@ func fetchAndSaveMacroData(p *message.Printer, caser cases.Caser, loc *time.Loca
 		return false
 	}
 
-	var results []CoinData
-	if err := json.Unmarshal(body, &results); err != nil {
+	var apiResults []struct {
+		ID           string   `json:"id"`
+		Symbol       string   `json:"symbol"`
+		CurrentPrice float64  `json:"current_price"`
+		MarketCap    float64  `json:"market_cap"`
+		Change1d     *float64 `json:"price_change_percentage_24h"`
+	}
+	if err := json.Unmarshal(body, &apiResults); err != nil {
 		fmt.Printf("❌ [Macro] 解析 JSON 失败: %v\n", err)
 		return false
 	}
 
+	var results []CoinData
+	for _, item := range apiResults {
+		change := 0.0
+		if item.Change1d != nil {
+			change = *item.Change1d
+		}
+		results = append(results, CoinData{
+			ID: item.ID, Symbol: item.Symbol, CurrentPrice: item.CurrentPrice,
+			MarketCap: item.MarketCap, Change1d: change,
+		})
+	}
 	sort.Slice(results, func(i, j int) bool {
 		return results[i].MarketCap > results[j].MarketCap
 	})
@@ -175,9 +197,9 @@ func fetchAndSaveMacroData(p *message.Printer, caser cases.Caser, loc *time.Loca
 
 	nowStr := time.Now().In(loc).Format("2006-01-02 15:04:05")
 	now := time.Now().In(loc)
-	
-	filename := fmt.Sprintf("%s/macro_%d_%02d.txt", reportsDir, now.Year(), now.Month())
+	dateStr := now.Format("2006-01-02")
 
+	txtFilename := fmt.Sprintf("%s/macro_%d_%02d.txt", reportsDir, now.Year(), now.Month())
 	var txtBuilder strings.Builder
 	txtBuilder.WriteString("\n========================================\n")
 	txtBuilder.WriteString(fmt.Sprintf("📅 采集时间: %s (UTC+8)\n", nowStr))
@@ -187,28 +209,47 @@ func fetchAndSaveMacroData(p *message.Printer, caser cases.Caser, loc *time.Loca
 	for i, coin := range results {
 		priceStr := p.Sprintf("$%.2f", coin.CurrentPrice)
 		changeStr := "N/A"
-		if coin.Change1d != nil {
-			changeStr = fmt.Sprintf("%+.2f%%", *coin.Change1d)
+		if coin.Change1d != 0 {
+			changeStr = fmt.Sprintf("%+.2f%%", coin.Change1d)
 		}
 		mcapStr := p.Sprintf("$%.0f", coin.MarketCap)
-
 		txtBuilder.WriteString(fmt.Sprintf("%2d. %-15s | 价格: %10s | 24h: %7s | 市值: %15s\n",
 			i+1, strings.ToUpper(coin.Symbol), priceStr, changeStr, mcapStr))
 	}
 	txtBuilder.WriteString("----------------------------------------\n")
 
-	txtFile, err := os.OpenFile(filename, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	txtFile, err := os.OpenFile(txtFilename, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
-		fmt.Printf("❌ [TXT] 无法打开/创建文件 %s: %v\n", filename, err)
+		fmt.Printf("❌ [TXT] 无法打开文件: %v\n", err)
 		return false
 	}
-	defer txtFile.Close()
+	txtFile.WriteString(txtBuilder.String())
+	txtFile.Close()
+	fmt.Printf("💾 [TXT] 当日快照已追加至: %s\n", txtFilename)
 
-	if _, err := txtFile.WriteString(txtBuilder.String()); err != nil {
-		fmt.Printf("❌ [TXT] 写入文件失败: %v\n", err)
+	var history []DailyRecord
+	
+	if oldData, err := os.ReadFile(jsonHistoryFile); err == nil {
+		json.Unmarshal(oldData, &history) 
+	}
+
+	todayRecord := DailyRecord{
+		Date:  dateStr,
+		Coins: results,
+	}
+	history = append(history, todayRecord)
+
+	newJSON, err := json.MarshalIndent(history, "", "  ")
+	if err != nil {
+		fmt.Printf("❌ [JSON] 序列化失败: %v\n", err)
 		return false
 	}
-	
-	fmt.Printf("💾 [TXT] 当日快照已成功追加至: %s\n", filename)
+
+	if err := os.WriteFile(jsonHistoryFile, newJSON, 0644); err != nil {
+		fmt.Printf("❌ [JSON] 写入文件失败: %v\n", err)
+		return false
+	}
+	fmt.Printf("💾 [JSON] 历史数据已安全更新: %s (共 %d 天记录)\n", jsonHistoryFile, len(history))
+
 	return true
 }

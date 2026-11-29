@@ -35,8 +35,8 @@ type CoinData struct {
 	CurrentPrice      float64  `json:"current_price"`
 	TotalVolume       float64  `json:"total_volume"`
 	MarketCap         float64  `json:"market_cap"`
-	Change1d          *float64 `json:"price_change_percentage_24h"`          
-	MarketCapChange1d *float64 `json:"market_cap_change_percentage_24h"`     
+	Change1d          *float64 `json:"price_change_percentage_24h"`
+	MarketCapChange1d *float64 `json:"market_cap_change_percentage_24h"`
 }
 
 type TradFiAsset struct {
@@ -53,14 +53,14 @@ func main() {
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 
 	fmt.Println("================================================================================")
-	fmt.Println(" 🌍 全球宏观与加密资产全景监控程序 (v8.1 1天维度对齐版)")
+	fmt.Println(" 🌍 全球宏观与加密资产全景监控程序 (v8.2 市值优先版)")
 	fmt.Printf(" 💾 加密现货数据保存至: %s\n", cryptoFileName)
 	fmt.Printf(" 💾 传统金融现货数据保存至: %s\n", tradFiFileName)
 	fmt.Println("================================================================================\n")
 
 	headers := []string{
 		"采集时间 (UTC+8)", "类别", "代码/ID", "名称/符号",
-		"价格 (USD)", "1天价格涨幅 (%)", "24h体量 (USD)", "1天体量涨幅 (%)", "市值 (USD)", "1天市值涨幅 (%)",
+		"价格 (USD)", "1天价格涨幅 (%)", "市值 (USD)", "1天市值涨幅 (%)", "24h体量 (USD)", "1天体量涨幅 (%)",
 	}
 
 	repairAndEnsureCSV(cryptoFileName, headers)
@@ -150,7 +150,7 @@ func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Loc
 	requestedCoins := []string{
 		"bitcoin", "ethereum", "solana", "cosmos", "cardano",
 		"polkadot", "avalanche-2", "near", "pax-gold",
-		"starknet", "polygon-ecosystem-token", 
+		"starknet", "polygon-ecosystem-token",
 		"celestia", "neutron-3", "agoric", "persistence",
 		"juno-network",
 	}
@@ -220,9 +220,9 @@ func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Loc
 			mcapChange1dStr = fmt.Sprintf("%+.2f%%", *coin.MarketCapChange1d)
 		}
 
-		fmt.Printf("  %-12s | %-6s | %10s | %10s | %14s | %8s | %14s | %10s\n",
+		fmt.Printf("  %-12s | %-6s | %10s | %10s | %14s | %10s | %14s | %8s\n",
 			caser.String(coin.ID), strings.ToUpper(coin.Symbol),
-			priceStr, change1dStr, volumeStr, "N/A", marketCapStr, mcapChange1dStr)
+			priceStr, change1dStr, marketCapStr, mcapChange1dStr, volumeStr, "N/A")
 
 		change1dVal := "N/A"
 		if coin.Change1d != nil {
@@ -238,10 +238,10 @@ func fetchAndSaveCryptoData(p *message.Printer, caser cases.Caser, loc *time.Loc
 			nowStr, "Crypto", coin.ID, strings.ToUpper(coin.Symbol),
 			fmt.Sprintf("%.2f", coin.CurrentPrice),
 			change1dVal,
-			fmt.Sprintf("%.2f", coin.TotalVolume),
-			"N/A", 
 			fmt.Sprintf("%.2f", coin.MarketCap),
 			mcapChange1dVal,
+			fmt.Sprintf("%.2f", coin.TotalVolume),
+			"N/A",
 		}
 		writer.Write(record)
 	}
@@ -301,7 +301,7 @@ func fetchAndSaveTradFiData(p *message.Printer, caser cases.Caser, loc *time.Loc
 			Result []struct {
 				Symbol                   string  `json:"symbol"`
 				RegularMarketPrice       float64 `json:"regularMarketPrice"`
-				RegularMarketChangePercent float64 `json:"regularMarketChangePercent"` // 这就是 1 天涨跌幅
+				RegularMarketChangePercent float64 `json:"regularMarketChangePercent"`
 				RegularMarketVolume      float64 `json:"regularMarketVolume"`
 				MarketCap                float64 `json:"marketCap"`
 			} `json:"result"`
@@ -356,20 +356,20 @@ func fetchAndSaveTradFiData(p *message.Printer, caser cases.Caser, loc *time.Loc
 
 		change1dStr := fmt.Sprintf("%+.2f%%", change1d)
 
-		fmt.Printf("  %-10s | %-14s | %10s | %10s | %14s | %8s | %14s | %10s\n",
+		fmt.Printf("  %-10s | %-14s | %10s | %10s | %14s | %10s | %14s | %8s\n",
 			asset.Symbol, asset.Name,
 			p.Sprintf("$%.2f", price), change1dStr,
-			p.Sprintf("$%.0f", vol), "N/A",
-			p.Sprintf("$%.0f", mcap), change1dStr)
+			p.Sprintf("$%.0f", mcap), change1dStr,
+			p.Sprintf("$%.0f", vol), "N/A")
 
 		record := []string{
 			nowStr, "TradFi", asset.Symbol, asset.Name,
 			fmt.Sprintf("%.2f", price),
 			fmt.Sprintf("%.2f", change1d),
-			fmt.Sprintf("%.0f", vol),
-			"N/A", 
 			fmt.Sprintf("%.0f", mcap),
 			fmt.Sprintf("%.2f", change1d), 
+			fmt.Sprintf("%.0f", vol),
+			"N/A",
 		}
 		writer.Write(record)
 	}

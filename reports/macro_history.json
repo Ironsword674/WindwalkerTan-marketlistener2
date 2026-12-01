@@ -120,5 +120,66 @@
         "price_change_percentage_24h": -0.47958
       }
     ]
+  },
+  {
+    "date": "2026-12-01",
+    "coins": [
+      {
+        "id": "bitcoin",
+        "symbol": "btc",
+        "current_price": 59368,
+        "market_cap": 1194390182482,
+        "price_change_percentage_24h": -1.28381
+      },
+      {
+        "id": "ethereum",
+        "symbol": "eth",
+        "current_price": 1659.5,
+        "market_cap": 202887415189,
+        "price_change_percentage_24h": -0.06759
+      },
+      {
+        "id": "solana",
+        "symbol": "sol",
+        "current_price": 72.08,
+        "market_cap": 42708148232,
+        "price_change_percentage_24h": 0.78345
+      },
+      {
+        "id": "cardano",
+        "symbol": "ada",
+        "current_price": 0.147137,
+        "market_cap": 5530303546,
+        "price_change_percentage_24h": 1.83659
+      },
+      {
+        "id": "near",
+        "symbol": "near",
+        "current_price": 3.11,
+        "market_cap": 4078717269,
+        "price_change_percentage_24h": 4.56728
+      },
+      {
+        "id": "avalanche-2",
+        "symbol": "avax",
+        "current_price": 6.55,
+        "market_cap": 2924451103,
+        "price_change_percentage_24h": 2.31746
+      },
+      {
+        "id": "polkadot",
+        "symbol": "dot",
+        "current_price": 0.65772,
+        "market_cap": 1127693334,
+        "price_change_percentage_24h": 4.39946
+      },
+      {
+        "id": "cosmos",
+        "symbol": "atom",
+        "current_price": 1.19,
+        "market_cap": 646576774,
+        "price_change_percentage_24h": 1.78676
+      }
+    ]
   }
 ]
